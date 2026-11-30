@@ -5,6 +5,7 @@ import { syncCardProcessors } from './core/processor';
 import type { CardTypeDefinition, CardVariable } from './core/types';
 import type CardKitPlugin from './main';
 import { renderCustomTypesEditor } from './ui/custom-types-editor';
+import { debounce } from './ui/debounce';
 
 export interface CardKitSettings {
 	/** Accent colour for the card chrome; empty string follows the theme. */
@@ -35,6 +36,10 @@ const JSON_PLACEHOLDER = `[
 
 export class CardKitSettingTab extends PluginSettingTab {
 	plugin: CardKitPlugin;
+	/** Typing a colour should not write data.json on every keystroke. */
+	private readonly saveAccent = debounce(() => {
+		void this.plugin.saveSettings();
+	}, 400);
 	/** Textarea content; null means "show what is saved". */
 	private draft: string | null = null;
 	private problems: string[] = [];
@@ -56,9 +61,9 @@ export class CardKitSettingTab extends PluginSettingTab {
 				text
 					.setPlaceholder('跟随主题')
 					.setValue(this.plugin.settings.accentColor)
-					.onChange(async (value) => {
+					.onChange((value) => {
 						this.plugin.settings.accentColor = value.trim();
-						await this.plugin.saveSettings();
+						this.saveAccent();
 					}),
 			);
 

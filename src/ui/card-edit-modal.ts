@@ -107,13 +107,21 @@ export class CardEditModal extends Modal {
 			return;
 		}
 		this.saving = true;
-		const outcome = await this.options.save(next);
-		this.saving = false;
-		if (outcome.ok) {
-			new Notice('已保存卡片');
-			this.close();
-			return;
+		try {
+			const outcome = await this.options.save(next);
+			if (outcome.ok) {
+				new Notice('已保存卡片');
+				this.close();
+				return;
+			}
+			new Notice(outcome.reason);
+		} catch (error) {
+			// A rejected write (permissions, sync conflict, disk) must not become an
+			// unhandled rejection with the dialog sitting there silently.
+			console.error('CardKit: 保存卡片失败', error);
+			new Notice('保存失败：' + (error instanceof Error ? error.message : String(error)));
+		} finally {
+			this.saving = false;
 		}
-		new Notice(outcome.reason);
 	}
 }

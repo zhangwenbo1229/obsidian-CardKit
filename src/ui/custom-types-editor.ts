@@ -1,6 +1,15 @@
-import { Setting } from 'obsidian';
+import { Notice, Setting } from 'obsidian';
 import { DEFAULT_TYPE_OPTIONS } from '../core/types';
 import type { CardTypeDefinition } from '../core/types';
+import { debounce } from './debounce';
+
+/** The two ways this editor writes a new type list back to the settings. */
+interface TypeEditorActions {
+	/** Typing: debounced, so a field does not write per keystroke. */
+	requestUpdate(next: CardTypeDefinition[]): void;
+	/** Discrete action (add, delete): apply at once and refresh the page. */
+	applyNow(next: CardTypeDefinition[]): void;
+}
 
 export interface CustomTypesEditorHost {
 	readonly types: readonly CardTypeDefinition[];
@@ -34,6 +43,30 @@ export function renderCustomTypesEditor(
 	container: HTMLElement,
 	host: CustomTypesEditorHost,
 ): void {
+	const apply = (next: CardTypeDefinition[]): Promise<void> =>
+		host.update(next).catch((error: unknown) => {
+			console.error('CardKit: 保存自定义类型失败', error);
+			new Notice('保存失败：' + (error instanceof Error ? error.message : String(error)));
+		});
+	// Typing in a field must not write to disk on every keystroke.
+	let pending: CardTypeDefinition[] | null = null;
+	const flush = debounce(() => {
+		const next = pending;
+		pending = null;
+		if (next !== null) void apply(next);
+	}, 400);
+	const requestUpdate = (next: CardTypeDefinition[]): void => {
+		pending = next;
+		flush();
+	};
+	/** Discrete actions (add, delete) apply at once and drop any pending edit. */
+	const applyNow = (next: CardTypeDefinition[]): void => {
+		pending = null;
+		void apply(next).then(() => {
+			host.refresh();
+		});
+	};
+
 	if (host.types.length === 0) {
 		container.createDiv({
 			cls: 'card-kit-hint',
@@ -41,10 +74,11 @@ export function renderCustomTypesEditor(
 		});
 	}
 
+	const actions: TypeEditorActions = { requestUpdate: requestUpdate, applyNow: applyNow };
 	for (let index = 0; index < host.types.length; index += 1) {
 		const type = host.types[index];
 		if (type === undefined) continue;
-		renderType(container, host, index, type);
+		renderType(container, host, actions, index, type);
 	}
 
 	new Setting(container)
@@ -64,9 +98,7 @@ export function renderCustomTypesEditor(
 					},
 					skeleton: '',
 				});
-				void host.update(next).then(() => {
-					host.refresh();
-				});
+				actions.applyNow(next);
 			}),
 		);
 }
@@ -74,6 +106,7 @@ export function renderCustomTypesEditor(
 function renderType(
 	container: HTMLElement,
 	host: CustomTypesEditorHost,
+	actions: TypeEditorActions,
 	index: number,
 	type: CardTypeDefinition,
 ): void {
@@ -89,7 +122,7 @@ function renderType(
 		mutate(draft);
 		const next = host.types.slice();
 		next[index] = draft;
-		void host.update(next);
+		actions.requestUpdate(next);
 	};
 
 	new Setting(container)
@@ -102,9 +135,7 @@ function renderType(
 				.onClick(() => {
 					const next = host.types.slice();
 					next.splice(index, 1);
-					void host.update(next).then(() => {
-						host.refresh();
-					});
+					actions.applyNow(next);
 				}),
 		);
 

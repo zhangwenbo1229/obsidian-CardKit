@@ -9,27 +9,69 @@ export interface LocatedBlock {
 
 export type ApplyOutcome = { ok: true; text: string } | { ok: false; reason: string };
 
-const FENCE_PATTERN = /^\s*```/;
+const FENCE_PATTERN = /^(\s*)(`{3,})/;
 
-/** Fence lines of a buffer, in order. */
-function fenceLines(lines: readonly string[]): number[] {
-	const found: number[] = [];
-	for (let index = 0; index < lines.length; index += 1) {
-		if (FENCE_PATTERN.test(lines[index] ?? '')) found.push(index);
-	}
-	return found;
+/** A fence line: where it is, its indentation and its backtick run length. */
+interface FenceMark {
+	line: number;
+	indent: string;
+	length: number;
 }
 
-/** The fenced block the cursor line sits in, if any. */
+/** Is this line a code fence (three or more backticks, optionally indented)? */
+export function isFenceLine(line: string): boolean {
+	return /^\s*`{3,}/.test(line);
+}
+
+function fenceMarks(lines: readonly string[]): FenceMark[] {
+	const marks: FenceMark[] = [];
+	for (let index = 0; index < lines.length; index += 1) {
+		const match = FENCE_PATTERN.exec(lines[index] ?? '');
+		if (match === null) continue;
+		marks.push({
+			line: index,
+			indent: match[1] ?? '',
+			length: (match[2] ?? '').length,
+		});
+	}
+	return marks;
+}
+
+/**
+ * The fenced block the cursor line sits in, if any.
+ *
+ * Fence length matters: Markdown closes a block with a fence at least as long as
+ * the opening one, so a 4-backtick block may legally contain three backticks in
+ * its body. Pairing by parity alone would cut such a block short, and a writer
+ * built on top of it could then rewrite a truncated range.
+ */
 export function findFenceAtCursor(text: string, line: number): LocatedBlock | null {
 	const lines = text.split(/\r?\n/);
-	const fences = fenceLines(lines);
-	for (let pair = 0; pair + 1 < fences.length; pair += 2) {
-		const start = fences[pair] ?? -1;
-		const end = fences[pair + 1] ?? -1;
-		if (start <= line && line <= end) {
-			return { startLine: start, endLine: end, inner: lines.slice(start + 1, end).join('\n') };
+	const marks = fenceMarks(lines);
+	let index = 0;
+	while (index < marks.length) {
+		const open = marks[index];
+		if (open === undefined) break;
+		let closeIndex = -1;
+		for (let next = index + 1; next < marks.length; next += 1) {
+			const candidate = marks[next];
+			if (candidate === undefined) continue;
+			if (candidate.indent === open.indent && candidate.length >= open.length) {
+				closeIndex = next;
+				break;
+			}
 		}
+		if (closeIndex === -1) return null;
+		const close = marks[closeIndex];
+		if (close === undefined) return null;
+		if (open.line <= line && line <= close.line) {
+			return {
+				startLine: open.line,
+				endLine: close.line,
+				inner: lines.slice(open.line + 1, close.line).join('\n'),
+			};
+		}
+		index = closeIndex + 1;
 	}
 	return null;
 }
@@ -59,7 +101,7 @@ export function applyBlockInner(
 	if (startLine < 0 || endLine <= startLine || endLine >= lines.length) {
 		return { ok: false, reason: '定位到的代码块范围不合理，笔记可能已改动' };
 	}
-	if (!FENCE_PATTERN.test(lines[startLine] ?? '') || !FENCE_PATTERN.test(lines[endLine] ?? '')) {
+	if (!isFenceLine(lines[startLine] ?? '') || !isFenceLine(lines[endLine] ?? '')) {
 		return { ok: false, reason: '定位到的行不是代码块围栏，笔记可能已改动' };
 	}
 	const current = lines.slice(startLine + 1, endLine).join('\n');

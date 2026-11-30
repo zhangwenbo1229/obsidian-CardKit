@@ -15,7 +15,7 @@ import { parseCardHeader, parseNoteShorthand } from '../core/header-parser';
 import { parseLegacyPayload } from '../core/legacy-parser';
 import { buildCardSkeleton } from '../core/skeleton';
 import { coerceVariables, findPlaceholders, substituteVariables } from '../core/variables';
-import { applyBlockInner, fenceLanguage, findFenceAtCursor, formatCardBlock } from '../core/write-ops';
+import { applyBlockInner, fenceLanguage, findFenceAtCursor, formatCardBlock, isFenceLine } from '../core/write-ops';
 
 let checks = 0;
 
@@ -427,5 +427,35 @@ const filteredKeys = filterHeaderItems(must(suggestHeaderItems([], 's', 1), 'f')
 check('键名按前缀过滤', filteredKeys.length > 0 && filteredKeys.every((item) => item.label.startsWith('s')));
 const unfilteredValues = filterHeaderItems(must(suggestHeaderItems([], 'scope: w', 8), 'f').items, 'scope: w');
 check('取值不做前缀过滤', unfilteredValues.length > 3);
+
+// --- A3: fence pairing respects fence length ---
+
+const TICK = '`';
+const fourTick = [
+	TICK.repeat(4) + 'card',
+	'---',
+	'title: 内层围栏',
+	'---',
+	TICK.repeat(3),
+	'body',
+	TICK.repeat(4),
+].join('\n');
+const four = findFenceAtCursor(fourTick, 5);
+check('四反引号块不被内层围栏截断', four !== null && four.startLine === 0 && four.endLine === 6);
+check('四反引号块内容完整', four !== null && four.inner.includes('body') && four.inner.includes(TICK.repeat(3)));
+
+const indentedFence = ['  ' + TICK.repeat(3) + 'card', 'body', '  ' + TICK.repeat(3)].join('\n');
+check('缩进围栏同样配对', findFenceAtCursor(indentedFence, 1)?.endLine === 2);
+
+const threeTick = [TICK.repeat(3) + 'card', 'body', TICK.repeat(3), 'after'].join('\n');
+check('三反引号块正常配对', findFenceAtCursor(threeTick, 1)?.endLine === 2);
+check('光标在块外返回空', findFenceAtCursor(threeTick, 3) === null);
+check('未闭合围栏返回空', findFenceAtCursor([TICK.repeat(3) + 'card', 'body'].join('\n'), 1) === null);
+check('围栏行识别', isFenceLine('  ' + TICK.repeat(3) + 'js') && !isFenceLine('text ' + TICK.repeat(3)));
+
+// A four-backtick block whose body contains a fence must survive a write unchanged.
+const fourInner = four === null ? '' : four.inner;
+const fourApplied = applyBlockInner(fourTick, { startLine: 0, endLine: 6 }, fourInner, fourInner + '\n# tail');
+check('四反引号块可安全写入', fourApplied.ok === true && fourApplied.text.includes('# tail'));
 
 console.warn('语法冒烟通过：' + String(checks) + ' 项检查');
