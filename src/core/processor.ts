@@ -22,6 +22,24 @@ import type { CardBlock, CardProblem, CardVariable } from './types';
 import { CardEditModal } from '../ui/card-edit-modal';
 import { addCopyButton } from '../ui/buttons';
 
+/** Our own top level element inside the code block container. */
+const ROOT_CLASS = 'card-kit-root';
+
+/**
+ * Fresh root for one render.
+ *
+ * Obsidian can hand the same element to the processor more than once (a section
+ * re-render, or a plugin reload while the note is open). Removing our previous
+ * root first keeps exactly one card in the DOM instead of stacking copies.
+ * Only elements we created ourselves are touched.
+ */
+function resetRoot(el: HTMLElement): HTMLElement {
+	for (const child of Array.from(el.children)) {
+		if (child.classList.contains(ROOT_CLASS)) child.remove();
+	}
+	return el.createDiv({ cls: ROOT_CLASS });
+}
+
 /** Fence languages already handed to Obsidian, per plugin instance. */
 const registeredLanguages = new WeakMap<CardKitPlugin, Set<string>>();
 
@@ -69,18 +87,22 @@ async function processEndpoints(
 	el: HTMLElement,
 	ctx: MarkdownPostProcessorContext,
 ): Promise<void> {
-	const child = new MarkdownRenderChild(el);
+	const root = resetRoot(el);
+	const child = new MarkdownRenderChild(root);
 	ctx.addChild(child);
 	const parsed = parseEndpoints(source);
 	if (parsed.endpoints.length > 0) {
-		await renderEndpoints(el, parsed.endpoints, {
+		await renderEndpoints(root, parsed.endpoints, {
 			app: plugin.app,
 			component: child,
 			sourcePath: ctx.sourcePath,
 		});
 	}
 	const sectionInfo = ctx.getSectionInfo(el);
-	renderProblems(el, parsed.problems.map((problem) => formatProblem(problem, sectionInfo)));
+	renderProblems(
+		root,
+		parsed.problems.map((problem) => formatProblem(problem, sectionInfo)),
+	);
 }
 
 async function processCardBlock(
@@ -91,13 +113,14 @@ async function processCardBlock(
 	ctx: MarkdownPostProcessorContext,
 ): Promise<void> {
 	const block = buildCardBlock(fenceLanguage, source, plugin.settings.customTypes);
-	const shell = createCardShell(el, {
+	const root = resetRoot(el);
+	const shell = createCardShell(root, {
 		type: block.type,
 		accentColor: plugin.settings.accentColor,
 	});
 
 	// The rendered markdown must live in a component tied to this section.
-	const child = new MarkdownRenderChild(shell.root);
+	const child = new MarkdownRenderChild(root);
 	ctx.addChild(child);
 
 	renderStepBadge(shell.titleRow, block.header.step);
