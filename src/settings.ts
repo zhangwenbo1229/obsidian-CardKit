@@ -92,7 +92,11 @@ export class CardKitSettingTab extends PluginSettingTab {
 			},
 		});
 
-		const jsonSetting = new Setting(containerEl)
+		const advanced = containerEl.createEl('details', { cls: 'card-kit-advanced' });
+		if (this.problems.length > 0 || this.savedMessage !== null) advanced.open = true;
+		advanced.createEl('summary', { text: '高级：直接编辑 JSON' });
+
+		const jsonSetting = new Setting(advanced)
 			.setName('JSON 定义')
 			.setDesc('一个数组，或形如 { "types": [...] } 的对象；字段 id、name、aliases、defaults。id 会成为代码块语言。')
 			.addTextArea((area) => {
@@ -106,7 +110,7 @@ export class CardKitSettingTab extends PluginSettingTab {
 			});
 		jsonSetting.settingEl.addClass('card-kit-json-setting');
 
-		new Setting(containerEl)
+		new Setting(advanced)
 			.addButton((button) =>
 				button
 					.setButtonText('校验并保存')
@@ -133,13 +137,13 @@ export class CardKitSettingTab extends PluginSettingTab {
 			);
 
 		if (this.problems.length > 0) {
-			const box = containerEl.createDiv({ cls: 'card-kit-settings-problems' });
+			const box = advanced.createDiv({ cls: 'card-kit-settings-problems' });
 			for (const problem of this.problems) {
 				box.createDiv({ cls: 'card-kit-settings-problem', text: problem });
 			}
 		}
 		if (this.savedMessage !== null) {
-			containerEl.createDiv({ cls: 'card-kit-settings-ok', text: this.savedMessage });
+			advanced.createDiv({ cls: 'card-kit-settings-ok', text: this.savedMessage });
 		}
 
 		new Setting(containerEl).setName('全局变量').setHeading();

@@ -253,6 +253,84 @@
 
 /* Type designer modal */
 
+
+/* Settings: custom type list and the collapsed JSON editor */
+
+.card-kit-type-list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-2, 8px);
+	margin-block: var(--size-4-2, 8px);
+}
+
+.card-kit-type-card {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-3, 12px);
+	padding: var(--size-4-2, 8px) var(--size-4-3, 12px);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m, 8px);
+	background-color: var(--background-secondary);
+}
+
+.card-kit-type-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	width: 2em;
+	height: 2em;
+	border-radius: var(--radius-s, 4px);
+	background-color: var(--background-primary);
+	color: var(--text-accent);
+}
+
+.card-kit-type-main {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.card-kit-type-name {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: var(--text-normal);
+	font-weight: var(--font-semibold);
+}
+
+.card-kit-type-meta {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	overflow-wrap: anywhere;
+}
+
+.card-kit-type-actions {
+	display: flex;
+	flex: 0 0 auto;
+	gap: var(--size-4-1, 4px);
+}
+
+.card-kit-type-actions button {
+	font-size: var(--font-ui-smaller);
+}
+
+.card-kit-type-footer {
+	margin-block: var(--size-4-2, 8px);
+}
+
+.card-kit-advanced {
+	margin-block: var(--size-4-3, 12px);
+	padding: var(--size-4-2, 8px);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s, 4px);
+}
+
+.card-kit-advanced > summary {
+	cursor: pointer;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
 .card-kit-designer {
 	--card-kit-designer-preview: 320px;
 }

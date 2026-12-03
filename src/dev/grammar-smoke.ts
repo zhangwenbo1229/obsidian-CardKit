@@ -21,10 +21,12 @@ import {
 	definitionFromDraft,
 	draftFromDefinition,
 	draftSignature,
+	duplicateType,
 	emptyDraft,
 	isDraftDirty,
 	nextFreeTypeId,
 	parseAliases,
+	typeSummary,
 	validateDraft,
 } from '../ui/type-draft';
 import { applyBlockInner, fenceLanguage, findFenceAtCursor, formatCardBlock, isFenceLine } from '../core/write-ops';
@@ -526,6 +528,16 @@ check('预览块标题跟着草稿', previewSource.includes('title: 改过的名
 const multiLineDraft = buildPreviewSource({ ...draftOne, description: '两行\n说明' });
 check('单行字段压成一行', !multiLineDraft.includes('两行\n说明') && buildCardBlock('card', multiLineDraft, []).problems.length === 0);
 check('未设字段有回退', buildPreviewSource(emptyDraft([])).includes('scope: web'));
+
+check('列表摘要', typeSummary(visualType).includes('apicall') && typeSummary(visualType).includes('注解关'));
+check('摘要带默认语言', typeSummary(visualType).includes('bash'));
+const copyType = duplicateType(visualType, visualTypes.types);
+check('复制出新 id', copyType.id === 'apicall-copy');
+check('复制不带别名', copyType.aliases.length === 0);
+check('复制保留了开关与图标', copyType.icon === 'code' && copyType.options.notes === false);
+check('复制结果不冲突', validateDraft(draftFromDefinition(copyType), visualTypes.types).length === 0);
+const copyTwice = duplicateType(copyType, [...visualTypes.types, copyType]);
+check('再复制仍不撞车', copyTwice.id === 'apicall-copy-copy');
 
 check('冲突 id 有提示', validateDraft(draftOne, visualTypes.types).length > 0);
 check('全新 id 无问题', validateDraft({ ...draftOne, id: 'brandnew', aliases: [] }, visualTypes.types).length === 0);

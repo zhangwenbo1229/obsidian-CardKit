@@ -174,6 +174,52 @@ export function draftSignature(draft: TypeDraft): string {
 	]);
 }
 
+/** One line summary for the settings list. */
+export function typeSummary(type: CardTypeDefinition): string {
+	const parts: string[] = [type.id];
+	if (type.aliases.length > 0) parts.push('别名 ' + type.aliases.join('、'));
+	parts.push(type.options.notes ? '注解开' : '注解关');
+	parts.push(type.options.copy ? '复制开' : '复制关');
+	const parts2: string[] = [];
+	if (type.defaults.language !== undefined) parts2.push(type.defaults.language);
+	if (type.defaults.scope !== undefined) parts2.push(type.defaults.scope);
+	if (parts2.length > 0) parts.push(parts2.join(' / '));
+	return parts.join(' · ');
+}
+
+/**
+ * A copy of a type under a free id.
+ *
+ * Aliases are dropped on purpose: they belong to the original and would collide
+ * the moment both exist.
+ */
+export function duplicateType(
+	type: CardTypeDefinition,
+	types: readonly CardTypeDefinition[],
+): CardTypeDefinition {
+	const taken = new Set<string>();
+	for (const other of types) {
+		taken.add(other.id);
+		for (const alias of other.aliases) taken.add(alias);
+	}
+	let id = type.id + '-copy';
+	let serial = 2;
+	while (taken.has(id)) {
+		id = type.id + '-copy-' + String(serial);
+		serial += 1;
+	}
+	return {
+		id: id,
+		name: type.name + ' 副本',
+		aliases: [],
+		defaults: { ...type.defaults },
+		options: { notes: type.options.notes, copy: type.options.copy },
+		skeleton: type.skeleton,
+		icon: type.icon,
+		accent: type.accent,
+	};
+}
+
 /** Whether saving this draft would change anything. */
 export function isDraftDirty(draft: TypeDraft, original: CardTypeDefinition | null): boolean {
 	if (original === null) return true;

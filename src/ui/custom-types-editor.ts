@@ -1,14 +1,6 @@
-import { Notice, Setting } from 'obsidian';
+import { Notice, setIcon } from 'obsidian';
 import type { CardTypeDefinition } from '../core/types';
-import { debounce } from './debounce';
-
-/** The two ways this editor writes a new type list back to the settings. */
-interface TypeEditorActions {
-	/** Typing: debounced, so a field does not write per keystroke. */
-	requestUpdate(next: CardTypeDefinition[]): void;
-	/** Discrete action (add, delete): apply at once and refresh the page. */
-	applyNow(next: CardTypeDefinition[]): void;
-}
+import { duplicateType, typeSummary } from './type-draft';
 
 export interface CustomTypesEditorHost {
 	readonly types: readonly CardTypeDefinition[];
@@ -21,11 +13,11 @@ export interface CustomTypesEditorHost {
 }
 
 /**
- * Editable list of custom card types.
+ * The custom type list on the settings page.
  *
- * The JSON box below is the power user path; this form exists so a type can be
- * adjusted without hand writing JSON. Every change rewrites the whole list and
- * saves, which is also why ticking a box clears an unsaved JSON draft.
+ * A summary list on purpose: field editing belongs to the designer, where the
+ * effect is visible while typing. Each row keeps the three actions that still
+ * make sense here - edit, duplicate, delete.
  */
 export function renderCustomTypesEditor(
 	container: HTMLElement,
@@ -36,190 +28,79 @@ export function renderCustomTypesEditor(
 			console.error('CardKit: 保存自定义类型失败', error);
 			new Notice('保存失败：' + (error instanceof Error ? error.message : String(error)));
 		});
-	// Typing in a field must not write to disk on every keystroke.
-	let pending: CardTypeDefinition[] | null = null;
-	const flush = debounce(() => {
-		const next = pending;
-		pending = null;
-		if (next !== null) void apply(next);
-	}, 400);
-	const requestUpdate = (next: CardTypeDefinition[]): void => {
-		pending = next;
-		flush();
-	};
-	/** Discrete actions (add, delete) apply at once and drop any pending edit. */
-	const applyNow = (next: CardTypeDefinition[]): void => {
-		pending = null;
-		void apply(next).then(() => {
-			host.refresh();
-		});
-	};
 
 	if (host.types.length === 0) {
 		container.createDiv({
 			cls: 'card-kit-hint',
-			text: '还没有自定义类型：用下面的 JSON 定义，或直接添加一个。',
+			text: '还没有自定义类型：点下面的「打开设计器」新建一个。',
 		});
 	}
 
-	const actions: TypeEditorActions = { requestUpdate: requestUpdate, applyNow: applyNow };
+	const list = container.createDiv({ cls: 'card-kit-type-list' });
 	for (let index = 0; index < host.types.length; index += 1) {
 		const type = host.types[index];
 		if (type === undefined) continue;
-		renderType(container, host, actions, index, type);
+		renderTypeRow(list, host, apply, index, type);
 	}
 
-	new Setting(container)
-		.setName('新建类型')
-		.setDesc('在图形化设计器里填字段，右边实时预览；保存后才写进 data.json。')
-		.addButton((button) =>
-			button
-				.setButtonText('打开设计器')
-				.setCta()
-				.onClick(() => {
-					host.openDesigner(null);
-				}),
-		);
+	const footer = container.createDiv({ cls: 'card-kit-type-footer' });
+	const create = footer.createEl('button', { cls: 'mod-cta', text: '打开设计器' });
+	create.addEventListener('click', () => {
+		host.openDesigner(null);
+	});
 }
 
-function renderType(
-	container: HTMLElement,
+function renderTypeRow(
+	list: HTMLElement,
 	host: CustomTypesEditorHost,
-	actions: TypeEditorActions,
+	apply: (next: CardTypeDefinition[]) => Promise<void>,
 	index: number,
 	type: CardTypeDefinition,
 ): void {
-	const commit = (mutate: (draft: CardTypeDefinition) => void): void => {
-		const draft: CardTypeDefinition = {
-			id: type.id,
-			name: type.name,
-			aliases: type.aliases.slice(),
-			defaults: { ...type.defaults },
-			options: { notes: type.options.notes, copy: type.options.copy },
-			skeleton: type.skeleton,
-			icon: type.icon,
-			accent: type.accent,
-		};
-		mutate(draft);
+	const row = list.createDiv({ cls: 'card-kit-type-card' });
+
+	const icon = row.createDiv({ cls: 'card-kit-type-icon' });
+	setIcon(icon, type.icon === '' ? 'square' : type.icon);
+	icon.setAttribute('aria-label', type.icon === '' ? '未设置图标' : type.icon);
+
+	const main = row.createDiv({ cls: 'card-kit-type-main' });
+	main.createDiv({ cls: 'card-kit-type-name', text: type.name === '' ? type.id : type.name });
+	main.createDiv({ cls: 'card-kit-type-meta', text: typeSummary(type) });
+
+	const actions = row.createDiv({ cls: 'card-kit-type-actions' });
+
+	const edit = actions.createEl('button', { text: '编辑' });
+	edit.addEventListener('click', () => {
+		host.openDesigner(index);
+	});
+
+	const copy = actions.createEl('button', { text: '复制' });
+	copy.addEventListener('click', () => {
 		const next = host.types.slice();
-		next[index] = draft;
-		actions.requestUpdate(next);
-	};
+		next.push(duplicateType(type, host.types));
+		void apply(next).then(() => {
+			host.refresh();
+		});
+	});
 
-	new Setting(container)
-		.setName('类型 ' + String(index + 1) + '：' + (type.name === '' ? type.id : type.name))
-		.setDesc('代码块语言 ' + type.id)
-		.addExtraButton((button) =>
-			button
-				.setIcon('pencil')
-				.setTooltip('在图形化设计器里编辑')
-				.onClick(() => {
-					host.openDesigner(index);
-				}),
-		)
-		.addExtraButton((button) =>
-			button
-				.setIcon('trash')
-				.setTooltip('删除这个类型')
-				.onClick(() => {
-					const next = host.types.slice();
-					next.splice(index, 1);
-					actions.applyNow(next);
-				}),
-		);
-
-	new Setting(container)
-		.setName('显示名')
-		.addText((text) =>
-			text.setValue(type.name).onChange((value) => {
-				commit((draft) => {
-					draft.name = value.trim();
-				});
-			}),
-		);
-
-	new Setting(container)
-		.setName('别名')
-		.setDesc('逗号分隔；别名同样能触发这种卡片。')
-		.addText((text) =>
-			text.setValue(type.aliases.join(', ')).onChange((value) => {
-				commit((draft) => {
-					draft.aliases = value
-						.split(',')
-						.map((part) => part.trim().toLowerCase())
-						.filter((part) => part !== '');
-				});
-			}),
-		);
-
-	const defaults = type.defaults;
-	new Setting(container)
-		.setName('默认 scope')
-		.addText((text) =>
-			text
-				.setPlaceholder('例如 web')
-				.setValue(defaults.scope ?? '')
-				.onChange((value) => {
-					commit((draft) => {
-						setDefault(draft, 'scope', value);
-					});
-				}),
-		);
-	new Setting(container)
-		.setName('默认语言')
-		.addText((text) =>
-			text
-				.setPlaceholder('例如 bash')
-				.setValue(defaults.language ?? '')
-				.onChange((value) => {
-					commit((draft) => {
-						setDefault(draft, 'language', value);
-					});
-				}),
-		);
-	new Setting(container)
-		.setName('默认说明')
-		.addText((text) =>
-			text
-				.setPlaceholder('块没写 description 时用它')
-				.setValue(defaults.description ?? '')
-				.onChange((value) => {
-					commit((draft) => {
-						setDefault(draft, 'description', value);
-					});
-				}),
-		);
-
-	new Setting(container)
-		.setName('显示注解面板')
-		.addToggle((toggle) =>
-			toggle.setValue(type.options.notes).onChange((value) => {
-				commit((draft) => {
-					draft.options.notes = value;
-				});
-			}),
-		);
-
-	new Setting(container)
-		.setName('显示复制按钮')
-		.addToggle((toggle) =>
-			toggle.setValue(type.options.copy).onChange((value) => {
-				commit((draft) => {
-					draft.options.copy = value;
-				});
-			}),
-		);
-}
-
-function setDefault(
-	draft: CardTypeDefinition,
-	key: 'scope' | 'language' | 'description',
-	raw: string,
-): void {
-	const value = raw.trim();
-	if (value === '') {
-		delete draft.defaults[key];
-		return;
-	}
-	draft.defaults[key] = value;
+	const remove = actions.createEl('button', { text: '删除' });
+	remove.addEventListener('click', () => {
+		if (remove.textContent === '删除') {
+			// First click arms it; a second one within a few seconds deletes.
+			remove.setText('确认删除');
+			remove.addClass('mod-warning');
+			window.setTimeout(() => {
+				if (remove.textContent === '确认删除') {
+					remove.setText('删除');
+					remove.removeClass('mod-warning');
+				}
+			}, 4000);
+			return;
+		}
+		const next = host.types.slice();
+		next.splice(index, 1);
+		void apply(next).then(() => {
+			host.refresh();
+		});
+	});
 }
