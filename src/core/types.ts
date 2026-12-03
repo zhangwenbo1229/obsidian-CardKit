@@ -137,6 +137,10 @@ export interface CardTypeDefinition {
 	options: CardTypeOptions;
 	/** Body the insert command starts from; empty means the built-in text. */
 	skeleton: string;
+	/** Lucide icon id shown before the card title; empty means none. */
+	icon: string;
+	/** Accent colour for this type's cards; empty follows the theme. */
+	accent: string;
 }
 
 /** Factory so every module starts from the same empty header. */

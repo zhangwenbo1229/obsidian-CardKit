@@ -15,6 +15,17 @@ import { parseCardHeader, parseNoteShorthand } from '../core/header-parser';
 import { parseLegacyPayload } from '../core/legacy-parser';
 import { buildCardSkeleton } from '../core/skeleton';
 import { coerceVariables, findPlaceholders, substituteVariables } from '../core/variables';
+import {
+	buildPreviewSource,
+	definitionFromDraft,
+	draftFromDefinition,
+	draftSignature,
+	emptyDraft,
+	isDraftDirty,
+	nextFreeTypeId,
+	parseAliases,
+	validateDraft,
+} from '../ui/type-draft';
 import { applyBlockInner, fenceLanguage, findFenceAtCursor, formatCardBlock, isFenceLine } from '../core/write-ops';
 
 let checks = 0;
@@ -457,5 +468,60 @@ check('围栏行识别', isFenceLine('  ' + TICK.repeat(3) + 'js') && !isFenceLi
 const fourInner = four === null ? '' : four.inner;
 const fourApplied = applyBlockInner(fourTick, { startLine: 0, endLine: 6 }, fourInner, fourInner + '\n# tail');
 check('四反引号块可安全写入', fourApplied.ok === true && fourApplied.text.includes('# tail'));
+
+// --- P1: type draft (the designer's model, pure) ---
+
+const visualTypes = parseCardTypes(
+	JSON.stringify([
+		{
+			id: 'apicall',
+			name: '接口调用',
+			aliases: ['api', 'API'],
+			icon: 'Code',
+			accent: '#7c3aed',
+			defaults: { language: 'bash' },
+			options: { notes: false, copy: true },
+			skeleton: 'curl -s https://example.com',
+		},
+	]),
+);
+const visualType = must(visualTypes.types[0], 'visual type');
+check('图标统一小写', visualType.icon === 'code');
+check('主色读入', visualType.accent === '#7c3aed');
+check('别名去重', visualType.aliases.join(',') === 'api');
+check('图标非法有提示', parseCardTypes('[{"id":"a","icon":"Code Icon"}]').problems.length === 1);
+check('同一条定义里 id 与别名重复有提示', parseCardTypes('[{"id":"api","aliases":["api"]}]').problems.length === 1);
+check('主色注入被拒', parseCardTypes('[{"id":"a","accent":"#fff;color:red"}]').problems.length === 1);
+const visualRoundTrip = parseCardTypes(stringifyCardTypes(visualTypes.types));
+check('图标往返', must(visualRoundTrip.types[0], 'rt').icon === 'code');
+check('主色往返', must(visualRoundTrip.types[0], 'rt').accent === '#7c3aed');
+const plainType = must(parseCardTypes('[{"id":"plainx"}]').types[0], 'plain type');
+check('空图标不写进 JSON', !stringifyCardTypes([plainType]).includes('"icon"'));
+check('空主色不写进 JSON', !stringifyCardTypes([plainType]).includes('"accent"'));
+
+const draftOne = draftFromDefinition(visualType);
+check('草稿带出字段', draftOne.icon === 'code' && draftOne.accent === '#7c3aed' && draftOne.notes === false);
+check('草稿签名稳定', draftSignature(draftOne) === draftSignature(draftFromDefinition(definitionFromDraft(draftOne))));
+check('未改动不脏', isDraftDirty(draftOne, visualType) === false);
+check('改动判脏', isDraftDirty({ ...draftOne, name: '改过的名字' }, visualType) === true);
+check('新类型默认脏', isDraftDirty(emptyDraft([]), null) === true);
+check('别名解析去重', parseAliases('a, b，A  c').join(',') === 'a,b,c');
+check('空名回落 id', definitionFromDraft({ ...emptyDraft([]), id: 'newtype', name: '' }).name === 'newtype');
+check('id 建议不撞车', nextFreeTypeId(visualTypes.types) === 'newtype');
+
+const previewSource = buildPreviewSource({ ...draftOne, name: '改过的名字' });
+const previewBlock = buildCardBlock('card', previewSource, []);
+check('预览块是 YAML 头', previewBlock.syntax === 'yaml');
+check('预览块没有解析问题', previewBlock.problems.length === 0);
+check('预览块用类型默认语言', previewSource.includes('language: bash'));
+check('预览块正文来自骨架', previewSource.includes('curl -s https://example.com'));
+check('预览块标题跟着草稿', previewSource.includes('title: 改过的名字'));
+const multiLineDraft = buildPreviewSource({ ...draftOne, description: '两行\n说明' });
+check('单行字段压成一行', !multiLineDraft.includes('两行\n说明') && buildCardBlock('card', multiLineDraft, []).problems.length === 0);
+check('未设字段有回退', buildPreviewSource(emptyDraft([])).includes('scope: web'));
+
+check('冲突 id 有提示', validateDraft(draftOne, visualTypes.types).length > 0);
+check('全新 id 无问题', validateDraft({ ...draftOne, id: 'brandnew', aliases: [] }, visualTypes.types).length === 0);
+check('非法 id 有提示', validateDraft({ ...draftOne, id: 'Bad Id' }, []).length > 0);
 
 console.warn('语法冒烟通过：' + String(checks) + ' 项检查');

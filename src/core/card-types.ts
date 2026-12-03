@@ -30,6 +30,10 @@ function readAliases(value: unknown, label: string, problems: string[]): string[
 			problems.push(label + '：别名 "' + alias + '" 只能用小写字母、数字和短横线，且以字母开头');
 			continue;
 		}
+		// Duplicates are folded, not reported: two spellings of one alias are
+		// almost always an accident, and keeping both would make the type collide
+		// with itself.
+		if (aliases.includes(normalized)) continue;
 		aliases.push(normalized);
 	}
 	return aliases;
@@ -62,6 +66,29 @@ function readSkeleton(value: unknown, label: string, problems: string[]): string
 	if (text === null) return '';
 	if (text.includes('```')) {
 		problems.push(label + '：skeleton 里不能出现 ``` 围栏');
+		return '';
+	}
+	return text;
+}
+
+/** Lucide icon name, lower case. */
+function readIcon(value: unknown, label: string, problems: string[]): string {
+	const text = readText(value);
+	if (text === null || text === '') return '';
+	const icon = text.toLowerCase();
+	if (!/^[a-z0-9-]+$/.test(icon)) {
+		problems.push(label + '：图标只能用小写字母、数字和短横线（Lucide 图标名）');
+		return '';
+	}
+	return icon;
+}
+
+/** Accent colour; anything that could smuggle another declaration is refused. */
+function readAccent(value: unknown, label: string, problems: string[]): string {
+	const text = readText(value);
+	if (text === null || text === '') return '';
+	if (/[;{}]/.test(text)) {
+		problems.push(label + '：主色里不能出现 ; { }');
 		return '';
 	}
 	return text;
@@ -118,6 +145,8 @@ function parseCardType(
 		defaults: readDefaults(value['defaults'], label, problems),
 		options: readOptions(value['options'], label, problems),
 		skeleton: readSkeleton(value['skeleton'], label, problems),
+		icon: readIcon(value['icon'], label, problems),
+		accent: readAccent(value['accent'], label, problems),
 	};
 }
 
@@ -150,8 +179,15 @@ export function validateCardTypes(value: unknown): CardTypeParseResult {
 		for (const alias of definition.aliases) claims.push([alias, '别名']);
 
 		let usable = true;
+		const seenHere = new Set<string>();
 		for (const claim of claims) {
 			const [language, where] = claim;
+			if (seenHere.has(language)) {
+				problems.push(label + '：' + where + ' "' + language + '" 与同一条定义里的另一项重复');
+				usable = false;
+				continue;
+			}
+			seenHere.add(language);
 			if (RESERVED_LANGUAGES.includes(language)) {
 				problems.push(label + '：' + where + ' "' + language + '" 是内建块名');
 				usable = false;
@@ -210,6 +246,8 @@ export function stringifyCardTypes(types: readonly CardTypeDefinition[]): string
 			options: { notes: type.options.notes, copy: type.options.copy },
 		};
 		if (type.skeleton !== '') entry['skeleton'] = type.skeleton;
+		if (type.icon !== '') entry['icon'] = type.icon;
+		if (type.accent !== '') entry['accent'] = type.accent;
 		plain.push(entry);
 	}
 	return JSON.stringify(plain, null, 2);

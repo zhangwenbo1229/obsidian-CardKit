@@ -2,6 +2,7 @@ import { Notice, Setting } from 'obsidian';
 import { DEFAULT_TYPE_OPTIONS } from '../core/types';
 import type { CardTypeDefinition } from '../core/types';
 import { debounce } from './debounce';
+import { nextFreeTypeId } from './type-draft';
 
 /** The two ways this editor writes a new type list back to the settings. */
 interface TypeEditorActions {
@@ -17,19 +18,6 @@ export interface CustomTypesEditorHost {
 	update(next: CardTypeDefinition[]): Promise<void>;
 	/** Re-render the settings page. */
 	refresh(): void;
-}
-
-/** First free id for a freshly added type. */
-function nextFreeId(types: readonly CardTypeDefinition[]): string {
-	const taken = new Set<string>();
-	for (const type of types) {
-		taken.add(type.id);
-		for (const alias of type.aliases) taken.add(alias);
-	}
-	if (!taken.has('newtype')) return 'newtype';
-	let serial = 2;
-	while (taken.has('newtype-' + String(serial))) serial += 1;
-	return 'newtype-' + String(serial);
 }
 
 /**
@@ -88,7 +76,7 @@ export function renderCustomTypesEditor(
 			button.setButtonText('添加类型').onClick(() => {
 				const next = host.types.slice();
 				next.push({
-					id: nextFreeId(host.types),
+					id: nextFreeTypeId(host.types),
 					name: '新类型',
 					aliases: [],
 					defaults: {},
@@ -97,6 +85,8 @@ export function renderCustomTypesEditor(
 						copy: DEFAULT_TYPE_OPTIONS.copy,
 					},
 					skeleton: '',
+					icon: '',
+					accent: '',
 				});
 				actions.applyNow(next);
 			}),
@@ -118,6 +108,8 @@ function renderType(
 			defaults: { ...type.defaults },
 			options: { notes: type.options.notes, copy: type.options.copy },
 			skeleton: type.skeleton,
+			icon: type.icon,
+			accent: type.accent,
 		};
 		mutate(draft);
 		const next = host.types.slice();
