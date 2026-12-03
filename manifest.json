@@ -1,7 +1,7 @@
 {
 	"id": "card-kit",
 	"name": "CardKit",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"minAppVersion": "1.5.7",
 	"description": "Renders card, payload, endpoint and custom card types from fenced code blocks.",
 	"author": "zhangwenbo1229",
