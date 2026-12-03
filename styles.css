@@ -250,6 +250,140 @@
 	font-size: var(--font-ui-smaller);
 }
 
+
+/* Type designer modal */
+
+.card-kit-designer {
+	--card-kit-designer-preview: 320px;
+}
+
+.card-kit-designer-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) var(--card-kit-designer-preview);
+	gap: var(--size-4-4, 16px);
+	align-items: start;
+}
+
+@media (max-width: 700px) {
+	.card-kit-designer-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+.card-kit-designer-label {
+	margin-bottom: var(--size-4-1, 4px);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.card-kit-designer-preview-body {
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m, 8px);
+	padding: var(--size-4-2, 8px);
+	overflow: hidden;
+}
+
+.card-kit-designer-problems {
+	margin-top: var(--size-4-3, 12px);
+}
+
+.card-kit-designer-footer {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2, 8px);
+	margin-top: var(--size-4-4, 16px);
+}
+
+.card-kit-designer-spacer {
+	flex: 1 1 auto;
+}
+
+.card-kit-chips {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--size-4-1, 4px);
+}
+
+.card-kit-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.2em;
+	padding: 0 0.3em 0 0.5em;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s, 4px);
+	background-color: var(--background-modifier-hover);
+	font-size: var(--font-ui-smaller);
+}
+
+.card-kit-chip-remove {
+	padding: 0 0.2em;
+	border: none;
+	background: none;
+	box-shadow: none;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.card-kit-chip-remove:hover {
+	color: var(--text-error);
+}
+
+.card-kit-chip-input {
+	width: 9em;
+}
+
+.card-kit-icon-current {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.6em;
+	height: 1.6em;
+	margin-inline-end: var(--size-4-2, 8px);
+	color: var(--text-muted);
+}
+
+.card-kit-icon-grid-wrap {
+	margin-top: var(--size-4-2, 8px);
+}
+
+.card-kit-icon-search {
+	width: 100%;
+	margin-bottom: var(--size-4-2, 8px);
+}
+
+.card-kit-icon-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(30px, 1fr));
+	gap: var(--size-4-1, 4px);
+	max-height: 180px;
+	overflow-y: auto;
+}
+
+.card-kit-icon-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	height: 30px;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: var(--radius-s, 4px);
+	background: none;
+	box-shadow: none;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.card-kit-icon-button:hover {
+	border-color: var(--background-modifier-border);
+	color: var(--text-normal);
+}
+
+.card-kit-icon-button.is-active {
+	border-color: var(--interactive-accent);
+	color: var(--interactive-accent);
+}
+
 .card-kit-suggest-label {
 	font-family: var(--font-monospace);
 }

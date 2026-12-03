@@ -1,8 +1,6 @@
 import { Notice, Setting } from 'obsidian';
-import { DEFAULT_TYPE_OPTIONS } from '../core/types';
 import type { CardTypeDefinition } from '../core/types';
 import { debounce } from './debounce';
-import { nextFreeTypeId } from './type-draft';
 
 /** The two ways this editor writes a new type list back to the settings. */
 interface TypeEditorActions {
@@ -18,6 +16,8 @@ export interface CustomTypesEditorHost {
 	update(next: CardTypeDefinition[]): Promise<void>;
 	/** Re-render the settings page. */
 	refresh(): void;
+	/** Open the graphical designer for one type; null creates a new one. */
+	openDesigner(index: number | null): void;
 }
 
 /**
@@ -70,26 +70,15 @@ export function renderCustomTypesEditor(
 	}
 
 	new Setting(container)
-		.setName('新类型')
-		.setDesc('ID 就是代码块语言，建好后请在 JSON 定义里核对；skeleton 等高级字段也走 JSON。')
+		.setName('新建类型')
+		.setDesc('在图形化设计器里填字段，右边实时预览；保存后才写进 data.json。')
 		.addButton((button) =>
-			button.setButtonText('添加类型').onClick(() => {
-				const next = host.types.slice();
-				next.push({
-					id: nextFreeTypeId(host.types),
-					name: '新类型',
-					aliases: [],
-					defaults: {},
-					options: {
-						notes: DEFAULT_TYPE_OPTIONS.notes,
-						copy: DEFAULT_TYPE_OPTIONS.copy,
-					},
-					skeleton: '',
-					icon: '',
-					accent: '',
-				});
-				actions.applyNow(next);
-			}),
+			button
+				.setButtonText('打开设计器')
+				.setCta()
+				.onClick(() => {
+					host.openDesigner(null);
+				}),
 		);
 }
 
@@ -120,6 +109,14 @@ function renderType(
 	new Setting(container)
 		.setName('类型 ' + String(index + 1) + '：' + (type.name === '' ? type.id : type.name))
 		.setDesc('代码块语言 ' + type.id)
+		.addExtraButton((button) =>
+			button
+				.setIcon('pencil')
+				.setTooltip('在图形化设计器里编辑')
+				.onClick(() => {
+					host.openDesigner(index);
+				}),
+		)
 		.addExtraButton((button) =>
 			button
 				.setIcon('trash')

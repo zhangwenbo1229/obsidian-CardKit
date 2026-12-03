@@ -6,6 +6,7 @@ import type { CardTypeDefinition, CardVariable } from './core/types';
 import type CardKitPlugin from './main';
 import { renderCustomTypesEditor } from './ui/custom-types-editor';
 import { debounce } from './ui/debounce';
+import { TypeDesignerModal } from './ui/type-designer-modal';
 
 export interface CardKitSettings {
 	/** Accent colour for the card chrome; empty string follows the theme. */
@@ -82,6 +83,9 @@ export class CardKitSettingTab extends PluginSettingTab {
 		renderCustomTypesEditor(containerEl, {
 			types: this.plugin.settings.customTypes,
 			update: (next) => this.applyTypes(next),
+			openDesigner: (index) => {
+				this.openDesigner(index);
+			},
 			refresh: () => {
 				this.draft = null;
 				this.display();
@@ -186,6 +190,38 @@ export class CardKitSettingTab extends PluginSettingTab {
 					this.display();
 				}),
 			);
+	}
+
+	/** Open the graphical editor for one custom type. */
+	private openDesigner(index: number | null): void {
+		const types = this.plugin.settings.customTypes;
+		const original = index === null ? null : (types[index] ?? null);
+		const others =
+			index === null ? types.slice() : types.slice(0, index).concat(types.slice(index + 1));
+		new TypeDesignerModal(this.app, {
+			original: original,
+			others: others,
+			settings: this.plugin.settings,
+			sourcePath: this.app.workspace.getActiveFile()?.path ?? '',
+			save: async (definition) => {
+				const next = types.slice();
+				if (index === null) next.push(definition);
+				else next[index] = definition;
+				await this.applyTypes(next);
+				this.draft = null;
+				this.display();
+			},
+			remove:
+				index === null
+					? undefined
+					: async () => {
+							const next = types.slice();
+							next.splice(index, 1);
+							await this.applyTypes(next);
+							this.draft = null;
+							this.display();
+						},
+		}).open();
 	}
 
 	/** Persist a new type list and re-register what depends on it. */
