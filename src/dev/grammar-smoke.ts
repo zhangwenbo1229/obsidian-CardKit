@@ -10,6 +10,7 @@ import { parseCardTypes, stringifyCardTypes, validateCardTypes } from '../core/c
 import { formatBody, splitHighlights } from '../core/body-format';
 import { buildCardBlock } from '../core/card-block';
 import { parseEndpoints } from '../core/endpoint-parser';
+import { formatProblem } from '../core/problem-text';
 import { filterHeaderItems, suggestHeaderItems } from '../core/header-suggest';
 import { parseCardHeader, parseNoteShorthand } from '../core/header-parser';
 import { parseLegacyPayload } from '../core/legacy-parser';
@@ -468,6 +469,12 @@ check('围栏行识别', isFenceLine('  ' + TICK.repeat(3) + 'js') && !isFenceLi
 const fourInner = four === null ? '' : four.inner;
 const fourApplied = applyBlockInner(fourTick, { startLine: 0, endLine: 6 }, fourInner, fourInner + '\n# tail');
 check('四反引号块可安全写入', fourApplied.ok === true && fourApplied.text.includes('# tail'));
+
+// --- P2: problem line numbers (moved out of the renderer so they are testable) ---
+
+check('行号：无 section 时用块内行', formatProblem({ message: 'm', line: 2 }, null) === '第 3 行：m');
+check('行号：有 section 时用文件绝对行', formatProblem({ message: 'm', line: 3 }, 21) === '第 26 行：m');
+check('行号：null 不加前缀', formatProblem({ message: 'm', line: null }, 21) === 'm');
 
 // --- P1: type draft (the designer's model, pure) ---
 

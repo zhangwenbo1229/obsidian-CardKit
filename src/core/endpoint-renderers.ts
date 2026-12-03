@@ -1,6 +1,6 @@
 import { App, Component, setIcon } from 'obsidian';
 import { formatBody, splitHighlights } from './body-format';
-import { addCopyButton } from '../ui/buttons';
+import { addCopyButton } from './buttons';
 import { renderCodeString } from './markdown';
 import type { ApiEndpoint, ApiHighlight, ApiMetadata } from './types';
 
