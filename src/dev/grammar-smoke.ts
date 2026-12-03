@@ -543,4 +543,12 @@ check('冲突 id 有提示', validateDraft(draftOne, visualTypes.types).length >
 check('全新 id 无问题', validateDraft({ ...draftOne, id: 'brandnew', aliases: [] }, visualTypes.types).length === 0);
 check('非法 id 有提示', validateDraft({ ...draftOne, id: 'Bad Id' }, []).length > 0);
 
+// --- P5: the type's identity reaches the card ---
+
+const iconBlock = buildCardBlock('apicall', ['---', 'title: x', '---', 'cmd'].join('\n'), visualTypes.types);
+check('块带出类型图标', iconBlock.icon === 'code');
+check('块带出类型主色', iconBlock.accent === '#7c3aed');
+const noTypeBlock = buildCardBlock('card', 'echo hi', visualTypes.types);
+check('无类型时图标与主色为空', noTypeBlock.icon === '' && noTypeBlock.accent === '');
+
 console.warn('语法冒烟通过：' + String(checks) + ' 项检查');

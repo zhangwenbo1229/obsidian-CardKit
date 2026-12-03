@@ -47,6 +47,14 @@
 	font-weight: var(--font-semibold);
 }
 
+.card-kit-card-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	color: var(--card-kit-accent);
+}
+
 .card-kit-title {
 	font-size: var(--font-ui-medium);
 	font-weight: var(--font-semibold);

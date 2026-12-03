@@ -9,6 +9,7 @@ import {
 	renderStepBadge,
 	renderTags,
 	renderTitle,
+	renderTypeIcon,
 } from './field-renderers';
 import type { NotesPanel } from './field-renderers';
 import { normalizeLanguage, renderCodeString } from './markdown';
@@ -73,10 +74,13 @@ export async function renderCardView(
 	const root = resetRoot(parent);
 	const shell = createCardShell(root, {
 		type: block.type,
-		accentColor: options.settings.accentColor,
+		// A type's own accent wins over the global one, so one type can look
+		// different from the rest inside the same note.
+		accentColor: block.accent === '' ? options.settings.accentColor : block.accent,
 	});
 	const component = options.componentFor(root);
 
+	renderTypeIcon(shell.titleRow, block.icon);
 	renderStepBadge(shell.titleRow, block.header.step);
 	renderTitle(shell.titleRow, block.header.title);
 	renderScopeBadge(shell.metaRow, block.header.scope);

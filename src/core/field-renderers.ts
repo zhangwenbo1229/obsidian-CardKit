@@ -23,6 +23,14 @@ export function scopeIcon(scope: string): string {
 	return 'box';
 }
 
+/** The icon that marks the card type, before the step badge. */
+export function renderTypeIcon(parent: HTMLElement, icon: string): void {
+	if (icon === '') return;
+	const element = parent.createDiv({ cls: 'card-kit-card-icon' });
+	setIcon(element, icon);
+	element.setAttribute('aria-label', icon);
+}
+
 export function renderStepBadge(parent: HTMLElement, step: string | null): void {
 	if (step === null || step.trim() === '') return;
 	parent.createDiv({ cls: 'card-kit-step', text: step.trim() });

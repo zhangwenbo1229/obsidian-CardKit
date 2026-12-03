@@ -85,8 +85,12 @@ export function buildCardBlock(
 
 	const definition = findDefinition(fenceLanguage, customTypes);
 	let options: CardTypeOptions = DEFAULT_TYPE_OPTIONS;
+	let icon = '';
+	let accent = '';
 	if (definition !== null) {
 		options = definition.options;
+		icon = definition.icon;
+		accent = definition.accent;
 		header.scope = header.scope ?? definition.defaults.scope ?? null;
 		header.language = header.language ?? definition.defaults.language ?? null;
 		header.description = header.description ?? definition.defaults.description ?? null;
@@ -96,6 +100,8 @@ export function buildCardBlock(
 		type: fenceLanguage,
 		syntax: syntax,
 		options: options,
+		icon: icon,
+		accent: accent,
 		leadingText: leadingText,
 		header: header,
 		body: body,

@@ -96,6 +96,9 @@ export interface CardBlock {
 	syntax: CardSyntax;
 	/** Resolved rendering switches of the type that owns this fence language. */
 	options: CardTypeOptions;
+	/** Icon and accent of the owning type; empty when it has none. */
+	icon: string;
+	accent: string;
 	/** Verbatim text before the body (yaml header or v1 meta region); null when there is none. */
 	leadingText: string | null;
 	/** Non-fatal parse problems, surfaced on the card so bad headers stay visible. */
