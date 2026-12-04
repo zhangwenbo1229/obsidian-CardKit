@@ -79,6 +79,8 @@ export class TypeDesignerModal extends Modal {
 	private previewChild: MarkdownRenderChild | null = null;
 	private previewBody: HTMLElement | null = null;
 	private problemsEl: HTMLElement | null = null;
+	/** Action bar, kept outside the scrolling content so it is always reachable. */
+	private footerEl: HTMLElement | null = null;
 	private iconGridEl: HTMLElement | null = null;
 	private iconSearch = '';
 	private confirmDelete = false;
@@ -108,6 +110,8 @@ export class TypeDesignerModal extends Modal {
 				: '卡片类型：' + (this.basis.name === '' ? this.basis.id : this.basis.name),
 		);
 		this.contentEl.addClass('card-kit-designer');
+		// The default modal is ~560px; a form column plus a preview needs more.
+		this.modalEl.addClass('card-kit-type-designer');
 		this.renderAll();
 		this.scope.register(['Mod'], 'Enter', () => {
 			void this.save();
@@ -117,6 +121,7 @@ export class TypeDesignerModal extends Modal {
 
 	onClose(): void {
 		this.dropPreview();
+		this.footerEl = null;
 		this.contentEl.empty();
 	}
 
@@ -131,7 +136,12 @@ export class TypeDesignerModal extends Modal {
 
 		this.problemsEl = contentEl.createDiv({ cls: 'card-kit-designer-problems' });
 		this.updateProblems();
-		this.renderFooter(contentEl);
+		if (this.footerEl !== null) {
+			this.footerEl.remove();
+			this.footerEl = null;
+		}
+		this.footerEl = this.modalEl.createDiv({ cls: 'card-kit-designer-footer' });
+		this.renderFooter(this.footerEl);
 		void this.renderPreview();
 	}
 
@@ -346,8 +356,7 @@ export class TypeDesignerModal extends Modal {
 		});
 	}
 
-	private renderFooter(container: HTMLElement): void {
-		const footer = container.createDiv({ cls: 'card-kit-designer-footer' });
+	private renderFooter(footer: HTMLElement): void {
 		if (this.options.remove !== undefined) {
 			const remove = footer.createEl('button', {
 				cls: this.confirmDelete ? 'mod-warning' : '',
