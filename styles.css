@@ -345,7 +345,7 @@
 .modal.card-kit-type-designer {
 	display: flex;
 	flex-direction: column;
-	width: min(1040px, 94vw);
+	width: min(880px, 94vw);
 	max-width: 94vw;
 	max-height: 88vh;
 }
@@ -364,17 +364,17 @@
 	--card-kit-designer-preview: 340px;
 }
 
+/* One column: the form first, the preview underneath it, full width. */
 .card-kit-designer-grid {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(260px, var(--card-kit-designer-preview));
+	grid-template-columns: minmax(0, 1fr);
 	gap: var(--size-4-4, 16px);
 	align-items: start;
 }
 
-@media (max-width: 900px) {
-	.card-kit-designer-grid {
-		grid-template-columns: minmax(0, 1fr);
-	}
+.card-kit-designer-preview {
+	padding-top: var(--size-4-2, 8px);
+	border-top: 1px solid var(--background-modifier-border);
 }
 
 /* Setting rows are built for a full width row; inside a grid column the default
