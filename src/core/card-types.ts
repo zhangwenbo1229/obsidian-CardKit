@@ -1,8 +1,13 @@
 import { isRecord, isUnknownArray, readText } from './json';
 import type { CardTypeDefaults, CardTypeDefinition, CardTypeOptions } from './types';
 
-/** Fence languages CardKit owns; a custom type may not shadow them. */
-export const RESERVED_LANGUAGES: readonly string[] = ['card', 'payload', 'api-endpoints'];
+/**
+ * Fence languages CardKit owns; a custom type may not shadow them.
+ *
+ * `api-endpoints` is deliberately absent: it is a built in block that is offered
+ * as a card type (the default 端点卡 entry), so it has to be a legal id.
+ */
+export const RESERVED_LANGUAGES: readonly string[] = ['card', 'payload'];
 
 /** Fence safe id: lower case, starts with a letter. */
 const ID_PATTERN = /^[a-z][a-z0-9-]*$/;
@@ -235,6 +240,56 @@ export function coerceCardTypes(value: unknown): CardTypeDefinition[] {
 }
 
 /** Export for the settings textarea: stable key order, one entry per object. */
+/**
+ * The built in endpoint block, offered as a card type so its name, icon, accent
+ * and copy switch can be configured like any other type.
+ *
+ * Endpoint blocks carry JSON rather than a card header, so the default fields
+ * stay empty and the skeleton is a working example of that JSON.
+ */
+export const DEFAULT_ENDPOINT_CARD: CardTypeDefinition = {
+	id: 'api-endpoints',
+	name: '端点卡',
+	aliases: [],
+	defaults: {},
+	options: { notes: false, copy: true },
+	skeleton: [
+		'[',
+		'  {',
+		'    "method": "GET",',
+		'    "endpoint": "https://api.example.com/v1/health",',
+		'    "responseBody": "{\\"ok\\": true}",',
+		'    "responseType": "json"',
+		'  }',
+		']',
+	].join('\n'),
+	icon: 'globe',
+	accent: '',
+};
+
+/** Bumped when a new default type should be offered to existing installs. */
+export const SEED_VERSION = 1;
+
+/**
+ * Add the default endpoint entry once.
+ *
+ * Guarded by the seed version so a reader who deletes the entry keeps it
+ * deleted; raise SEED_VERSION only when a default should come back.
+ */
+export function seedDefaultTypes(
+	types: readonly CardTypeDefinition[],
+	seedVersion: number,
+): CardTypeDefinition[] {
+	const next = types.slice();
+	if (
+		seedVersion < SEED_VERSION &&
+		!next.some((type) => type.id === DEFAULT_ENDPOINT_CARD.id)
+	) {
+		next.push({ ...DEFAULT_ENDPOINT_CARD });
+	}
+	return next;
+}
+
 export function stringifyCardTypes(types: readonly CardTypeDefinition[]): string {
 	const plain = [];
 	for (const type of types) {

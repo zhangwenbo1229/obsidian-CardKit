@@ -1,6 +1,6 @@
 import { App, Notice, PluginSettingTab, Setting } from 'obsidian';
 import { syncCardCommands } from './commands/insert-card';
-import { parseCardTypes, stringifyCardTypes } from './core/card-types';
+import { DEFAULT_ENDPOINT_CARD, parseCardTypes, stringifyCardTypes } from './core/card-types';
 import { syncCardProcessors } from './core/processor';
 import type { CardTypeDefinition, CardVariable } from './core/types';
 import type CardKitPlugin from './main';
@@ -17,13 +17,19 @@ export interface CardKitSettings {
 	customTypes: CardTypeDefinition[];
 	/** Placeholders replaced when copying a card body, e.g. {{ip}}. */
 	globalVariables: CardVariable[];
+	/** Which batch of default types has been offered; see seedDefaultTypes. */
+	seedVersion: number;
 }
 
 export const DEFAULT_SETTINGS: CardKitSettings = {
 	accentColor: '',
 	notesDefaultOpen: false,
-	customTypes: [],
+	// A fresh install starts with the built in endpoint card, which is what makes
+	// it visible and editable in the type list.
+	customTypes: [{ ...DEFAULT_ENDPOINT_CARD }],
 	globalVariables: [],
+	// 0 means "never offered"; loadSettings raises it to SEED_VERSION.
+	seedVersion: 0,
 };
 
 const JSON_PLACEHOLDER = `[

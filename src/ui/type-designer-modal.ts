@@ -1,9 +1,15 @@
 import { App, Component, MarkdownRenderChild, Modal, Notice, Setting, getIconIds, setIcon } from 'obsidian';
-import { renderCardView } from '../core/card-view';
+import { ENDPOINT_LANGUAGE } from '../core/card-block';
+import { renderCardView, resetRoot } from '../core/card-view';
 import type { CardRenderSettings } from '../core/card-view';
+import { parseEndpoints } from '../core/endpoint-parser';
+import { renderEndpoints } from '../core/endpoint-renderers';
+import { renderProblems } from '../core/field-renderers';
+import { formatProblem } from '../core/problem-text';
 import type { CardTypeDefinition } from '../core/types';
 import { debounce } from './debounce';
 import {
+	buildEndpointPreviewSource,
 	buildPreviewSource,
 	definitionFromDraft,
 	draftFromDefinition,
@@ -152,7 +158,9 @@ export class TypeDesignerModal extends Modal {
 			.setName('代码块语言')
 			.setDesc(
 				existing
-					? '已经写在笔记里了，不能改；需要新语言就新建一个类型。'
+					? this.draft.id === ENDPOINT_LANGUAGE
+						? '这是内建的端点卡：块里写 JSON 数组，不是卡片包头；围栏名不能改。'
+						: '已经写在笔记里了，不能改；需要新语言就新建一个类型。'
 					: '小写字母开头，可含数字与短横线；这就是代码块的围栏名。',
 			)
 			.addText((text) =>
@@ -163,6 +171,13 @@ export class TypeDesignerModal extends Modal {
 				}),
 			);
 		if (existing) idSetting.setDisabled(true);
+
+		if (this.draft.id === ENDPOINT_LANGUAGE) {
+			container.createDiv({
+				cls: 'card-kit-hint',
+				text: '端点卡用 JSON 描述接口，所以「默认平台 / 默认语言 / 默认说明 / 注解面板」对它不生效；图标、主色与复制开关有效。',
+			});
+		}
 
 		new Setting(container).setName('显示名').addText((text) =>
 			text.setPlaceholder('例如 接口调用').setValue(this.draft.name).onChange((value) => {
@@ -417,13 +432,17 @@ export class TypeDesignerModal extends Modal {
 		if (body === null) return;
 		this.dropPreview();
 		const definition = definitionFromDraft(this.draft);
-		const settings: CardRenderSettings = {
-			customTypes: [...this.options.others, definition],
-			accentColor: this.options.settings.accentColor,
-			notesDefaultOpen: this.options.settings.notesDefaultOpen,
-			globalVariables: this.options.settings.globalVariables,
-		};
 		try {
+			if (definition.id === ENDPOINT_LANGUAGE) {
+				await this.renderEndpointPreview(body, definition);
+				return;
+			}
+			const settings: CardRenderSettings = {
+				customTypes: [...this.options.others, definition],
+				accentColor: this.options.settings.accentColor,
+				notesDefaultOpen: this.options.settings.notesDefaultOpen,
+				globalVariables: this.options.settings.globalVariables,
+			};
 			await renderCardView(
 				body,
 				definition.id === '' ? 'card' : definition.id,
@@ -433,18 +452,47 @@ export class TypeDesignerModal extends Modal {
 					settings: settings,
 					sourcePath: this.options.sourcePath,
 					sectionStartLine: null,
-					componentFor: (root) => {
-						const child = new MarkdownRenderChild(root);
-						child.load();
-						this.previewChild = child;
-						return child;
-					},
+					componentFor: (root) => this.previewComponent(root),
 				},
 			);
 		} catch (error) {
 			console.error('CardKit: 预览渲染失败', error);
 			body.createDiv({ cls: 'card-kit-hint', text: '预览渲染失败，请看控制台' });
 		}
+	}
+
+	/** The endpoint type holds JSON, not a card header, so it previews its own way. */
+	private async renderEndpointPreview(
+		body: HTMLElement,
+		definition: CardTypeDefinition,
+	): Promise<void> {
+		const root = resetRoot(body);
+		const parsed = parseEndpoints(buildEndpointPreviewSource(this.draft));
+		await renderEndpoints(root, parsed.endpoints, {
+			app: this.app,
+			component: this.previewComponent(root),
+			sourcePath: this.options.sourcePath,
+			icon: definition.icon,
+			accent: definition.accent,
+			copy: definition.options.copy,
+		});
+		renderProblems(
+			root,
+			parsed.problems.map((problem) => formatProblem(problem, null)),
+		);
+	}
+
+	/**
+	 * Lifecycle owner for one preview render.
+	 *
+	 * Modal is not a Component, so the markdown renderer needs one of its own; the
+	 * previous one is unloaded before every redraw.
+	 */
+	private previewComponent(el: HTMLElement): MarkdownRenderChild {
+		const child = new MarkdownRenderChild(el);
+		child.load();
+		this.previewChild = child;
+		return child;
 	}
 
 	/** Unload the markdown component of the previous preview. */

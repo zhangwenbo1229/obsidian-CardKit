@@ -1,6 +1,6 @@
 import { Plugin } from 'obsidian';
 import { syncCardCommands } from './commands/insert-card';
-import { coerceCardTypes } from './core/card-types';
+import { coerceCardTypes, SEED_VERSION, seedDefaultTypes } from './core/card-types';
 import { syncCardProcessors } from './core/processor';
 import { coerceVariables } from './core/variables';
 import { CardKitSettingTab, DEFAULT_SETTINGS } from './settings';
@@ -35,7 +35,11 @@ export default class CardKitPlugin extends Plugin {
 					? merged.accentColor.trim()
 					: DEFAULT_SETTINGS.accentColor,
 			notesDefaultOpen: merged.notesDefaultOpen === true,
-			customTypes: coerceCardTypes(merged.customTypes),
+			customTypes: seedDefaultTypes(
+				coerceCardTypes(merged.customTypes),
+				typeof merged.seedVersion === 'number' ? merged.seedVersion : 0,
+			),
+			seedVersion: SEED_VERSION,
 			globalVariables: coerceVariables(merged.globalVariables),
 		};
 	}

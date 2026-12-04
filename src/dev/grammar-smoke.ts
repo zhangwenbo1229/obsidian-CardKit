@@ -6,7 +6,13 @@
  * scripts/smoke.sh; not reachable from src/main.ts, so it never ships.
  */
 import { splitCardBlock } from '../core/block-splitter';
-import { parseCardTypes, stringifyCardTypes, validateCardTypes } from '../core/card-types';
+import {
+	DEFAULT_ENDPOINT_CARD,
+	parseCardTypes,
+	seedDefaultTypes,
+	stringifyCardTypes,
+	validateCardTypes,
+} from '../core/card-types';
 import { formatBody, splitHighlights } from '../core/body-format';
 import { buildCardBlock } from '../core/card-block';
 import { parseEndpoints } from '../core/endpoint-parser';
@@ -17,6 +23,7 @@ import { parseLegacyPayload } from '../core/legacy-parser';
 import { buildCardSkeleton } from '../core/skeleton';
 import { coerceVariables, findPlaceholders, substituteVariables } from '../core/variables';
 import {
+	buildEndpointPreviewSource,
 	buildPreviewSource,
 	definitionFromDraft,
 	draftFromDefinition,
@@ -542,6 +549,22 @@ check('再复制仍不撞车', copyTwice.id === 'apicall-copy-copy');
 check('冲突 id 有提示', validateDraft(draftOne, visualTypes.types).length > 0);
 check('全新 id 无问题', validateDraft({ ...draftOne, id: 'brandnew', aliases: [] }, visualTypes.types).length === 0);
 check('非法 id 有提示', validateDraft({ ...draftOne, id: 'Bad Id' }, []).length > 0);
+
+// --- P7: the endpoint block is a card type now ---
+
+check('端点语言是合法 id', parseCardTypes('[{"id":"api-endpoints","name":"端点卡"}]').problems.length === 0);
+check('card 依然是保留名', parseCardTypes('[{"id":"card"}]').problems.length === 1);
+check('默认端点卡定义有效', validateCardTypes([DEFAULT_ENDPOINT_CARD]).problems.length === 0);
+check('默认端点卡带图标', DEFAULT_ENDPOINT_CARD.icon === 'globe');
+check('默认端点卡骨架是 JSON', parseEndpoints(DEFAULT_ENDPOINT_CARD.skeleton).endpoints.length === 1);
+check('种子：首次加入', seedDefaultTypes([], 0).some((type) => type.id === 'api-endpoints'));
+check('种子：已有不重复', seedDefaultTypes([DEFAULT_ENDPOINT_CARD], 0).length === 1);
+check('种子：删掉后不再回来', seedDefaultTypes([], 1).length === 0);
+check('端点预览可解析', parseEndpoints(buildEndpointPreviewSource(draftOne)).endpoints.length > 0);
+const endpointDraft = { ...draftOne, id: 'api-endpoints', skeleton: '' };
+check('端点预览回退到内置示例', parseEndpoints(buildEndpointPreviewSource(endpointDraft)).endpoints.length > 0);
+const jsonSkeleton = { ...endpointDraft, skeleton: '[{"method":"POST","endpoint":"https://example.com/y"}]' };
+check('端点预览用骨架里的 JSON', buildEndpointPreviewSource(jsonSkeleton).includes('POST'));
 
 // --- P5: the type's identity reaches the card ---
 

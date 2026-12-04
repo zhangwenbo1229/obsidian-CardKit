@@ -561,6 +561,19 @@ v1 `payload` 块**不会**被改成 YAML，只整正文边缘。
 - **草稿模式**：设计器里改的只是内存草稿，点保存才写 `data.json`；有未保存改动时关闭按钮显示「放弃改动」。
 - **已有类型的围栏名不可改**：笔记里已经在用，改 id 只会让旧块变孤儿块；要新语言就复制一个。
 
+### 3.17 端点卡纳入卡片类型（同日）
+
+端点块的围栏名是 `api-endpoints`，内容是 JSON 而不是卡片包头。此前它在保留名单里、渲染层也完全不看类型定义，所以**设计器对它不兼容**。现在：
+
+| 改动 | 位置 |
+| --- | --- |
+| `api-endpoints` 从保留名单放开（`card`/`payload` 仍保留，防止自定义类型遮挡卡片语法） | `core/card-types.ts` |
+| 新增 `DEFAULT_ENDPOINT_CARD`（端点卡 / globe / 复制开）与 `SEED_VERSION`/`seedDefaultTypes`：默认类型只播种一次，删掉后不再回来 | 同上 + `settings.ts` + `main.ts` |
+| 端点渲染接受类型的 `icon`/`accent`/`copy`：列表上方图标、`--card-kit-accent`、复制按钮开关 | `core/endpoint-renderers.ts`、`core/processor.ts` |
+| 设计器识别端点类型：预览改渲染端点卡（`renderEndpoints`），并提示"默认平台/语言/说明/注解"对它不生效 | `ui/type-designer-modal.ts`、`ui/type-draft.ts`（`buildEndpointPreviewSource`） |
+
+真机实测：列表出现「端点卡」；设计器标题「卡片类型：端点卡」、预览 `.card-kit-endpoints` = 1 + globe 徽标 = 1 + 普通卡片 = 0；笔记（演示 3）里端点块渲染出 1 个徽标、2 个端点卡、4 个复制按钮；`seedVersion` = 1。冒烟 213 → **224 项**。
+
 #### 需要人工验收（本机隐藏窗口下弹窗不渲染）
 
 1. 设置 → CardKit → 「打开设计器」：改「显示名」、加两个别名、在图标网格里挑一个、选个主色 —— 右栏预览应即时跟着变（约 0.15s）。

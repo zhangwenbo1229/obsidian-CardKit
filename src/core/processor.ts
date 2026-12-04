@@ -1,7 +1,7 @@
 import { MarkdownPostProcessorContext, MarkdownRenderChild, Notice, setIcon } from 'obsidian';
 import type CardKitPlugin from '../main';
 import { CardEditModal } from '../ui/card-edit-modal';
-import { collectLanguages, ENDPOINT_LANGUAGE } from './card-block';
+import { collectLanguages, ENDPOINT_LANGUAGE, findDefinition } from './card-block';
 import { renderCardView, resetRoot } from './card-view';
 import { formatProblem } from './problem-text';
 import { parseEndpoints } from './endpoint-parser';
@@ -61,11 +61,17 @@ async function processEndpoints(
 	const child = new MarkdownRenderChild(root);
 	ctx.addChild(child);
 	const parsed = parseEndpoints(source);
+	// The endpoint block is a card type like any other now: its definition supplies
+	// the icon, the accent and the copy switch.
+	const definition = findDefinition(ENDPOINT_LANGUAGE, plugin.settings.customTypes);
 	if (parsed.endpoints.length > 0) {
 		await renderEndpoints(root, parsed.endpoints, {
 			app: plugin.app,
 			component: child,
 			sourcePath: ctx.sourcePath,
+			icon: definition === null ? '' : definition.icon,
+			accent: definition === null ? '' : definition.accent,
+			copy: definition === null ? true : definition.options.copy,
 		});
 	}
 	const sectionInfo = ctx.getSectionInfo(el);

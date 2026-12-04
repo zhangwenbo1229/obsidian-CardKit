@@ -1,4 +1,5 @@
 import { validateCardTypes } from '../core/card-types';
+import { parseEndpoints } from '../core/endpoint-parser';
 import { DEFAULT_TYPE_OPTIONS } from '../core/types';
 import type { CardTypeDefaults, CardTypeDefinition } from '../core/types';
 
@@ -153,6 +154,27 @@ export function buildPreviewSource(draft: TypeDraft): string {
 		'  - 简写 | -x | 预览用注解（简写式）',
 		'---',
 		body,
+	].join('\n');
+}
+
+/**
+ * What the endpoint type previews.
+ *
+ * Endpoint blocks carry JSON, so the skeleton is the sample when it parses and a
+ * built in example is used otherwise - the preview always has something to show.
+ */
+export function buildEndpointPreviewSource(draft: TypeDraft): string {
+	const skeleton = draft.skeleton.trim();
+	if (skeleton !== '' && parseEndpoints(skeleton).endpoints.length > 0) return skeleton;
+	return [
+		'[',
+		'  {',
+		'    "method": "GET",',
+		'    "endpoint": "https://api.example.com/v1/health",',
+		'    "responseBody": "{\\"ok\\": true}",',
+		'    "responseType": "json"',
+		'  }',
+		']',
 	].join('\n');
 }
 

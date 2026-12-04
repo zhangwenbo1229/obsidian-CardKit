@@ -9,6 +9,12 @@ export interface EndpointRenderOptions {
 	/** Lifecycle owner; the card processor passes its MarkdownRenderChild. */
 	component: Component;
 	sourcePath: string;
+	/** Icon of the endpoint card type, shown once above the list; '' hides it. */
+	icon?: string;
+	/** Accent of the endpoint card type; '' keeps the theme value. */
+	accent?: string;
+	/** The type's copy switch; false hides the copy buttons. */
+	copy?: boolean;
 }
 
 /**
@@ -25,6 +31,14 @@ export async function renderEndpoints(
 	options: EndpointRenderOptions,
 ): Promise<void> {
 	const wrapper = parent.createDiv({ cls: 'card-kit-endpoints' });
+	if (options.accent !== undefined && options.accent !== '') {
+		wrapper.setCssProps({ '--card-kit-accent': options.accent });
+	}
+	if (options.icon !== undefined && options.icon !== '') {
+		const badge = wrapper.createDiv({ cls: 'card-kit-endpoints-icon' });
+		setIcon(badge, options.icon);
+		badge.setAttribute('aria-label', options.icon);
+	}
 	for (const endpoint of endpoints) {
 		await renderEndpoint(wrapper, endpoint, options);
 	}
@@ -49,7 +63,9 @@ async function renderEndpoint(
 				setIcon(flow.createDiv({ cls: 'card-kit-endpoint-arrow' }), 'chevron-right');
 			}
 		}
-		addCopyButton(flow, '复制路径', () => endpoint.condition, '调用路径已复制');
+		if (options.copy !== false) {
+			addCopyButton(flow, '复制路径', () => endpoint.condition, '调用路径已复制');
+		}
 	}
 
 	const header = card.createDiv({ cls: 'card-kit-endpoint-header' });
@@ -60,7 +76,9 @@ async function renderEndpoint(
 		text: endpoint.endpoint === '' ? '（没有 endpoint）' : endpoint.endpoint,
 	});
 	url.setAttribute('title', endpoint.endpoint);
-	addCopyButton(header, '复制地址', () => endpoint.endpoint, '接口地址已复制');
+	if (options.copy !== false) {
+		addCopyButton(header, '复制地址', () => endpoint.endpoint, '接口地址已复制');
+	}
 
 	for (let index = 0; index < endpoint.examples.length; index += 1) {
 		const example = endpoint.examples[index];
